@@ -26,14 +26,6 @@ export const useFormCapture = (options: UseFormCaptureOptions = {}) => {
 
   const setBiometricCredentials = useCallback(
     (credentials: BiometricCredentials | null) => {
-      console.log("🔐 [useFormCapture] Setting biometric credentials:", {
-        hasCredentials: !!credentials,
-        hasUsername: !!credentials?.username,
-        hasPassword: !!credentials?.password,
-        usernameLength: credentials?.username?.length || 0,
-        passwordLength: credentials?.password?.length || 0,
-      });
-
       setState((prev) => ({
         ...prev,
         biometricCredentials: credentials,
@@ -48,14 +40,6 @@ export const useFormCapture = (options: UseFormCaptureOptions = {}) => {
 
   const setFormCredentials = useCallback(
     (credentials: BiometricCredentials | null) => {
-      console.log("🔐 [useFormCapture] Setting form credentials:", {
-        hasCredentials: !!credentials,
-        hasUsername: !!credentials?.username,
-        hasPassword: !!credentials?.password,
-        usernameLength: credentials?.username?.length || 0,
-        passwordLength: credentials?.password?.length || 0,
-      });
-
       setState((prev) => ({
         ...prev,
         formCredentials: credentials,
@@ -81,22 +65,12 @@ export const useFormCapture = (options: UseFormCaptureOptions = {}) => {
         ? state.biometricCredentials
         : state.formCredentials;
 
-      console.log("🔐 [useFormCapture] Getting credentials for saving:", {
-        isBiometricLogin,
-        hasBiometricCredentials: !!state.biometricCredentials,
-        hasFormCredentials: !!state.formCredentials,
-        selectedCredentials: credentials ? "available" : "none",
-        source: isBiometricLogin ? "biometric" : "form",
-      });
-
       return credentials;
     },
     [state.biometricCredentials, state.formCredentials]
   );
 
   const clearCredentials = useCallback(() => {
-    console.log("🔐 [useFormCapture] Clearing all login credentials");
-
     setState({
       biometricCredentials: null,
       formCredentials: null,

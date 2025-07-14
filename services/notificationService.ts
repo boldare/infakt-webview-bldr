@@ -1,7 +1,6 @@
 import * as Notifications from "expo-notifications";
 import { Platform } from "react-native";
 
-// Konfiguracja obsługi notifications
 Notifications.setNotificationHandler({
   handleNotification: async () => ({
     shouldShowAlert: true,
@@ -21,9 +20,6 @@ class NotificationService {
 
   async initialize(): Promise<NotificationConfig> {
     try {
-      console.log("Initializing notification service...");
-
-      // Poproś o uprawnienia
       const { status: existingStatus } =
         await Notifications.getPermissionsAsync();
       let finalStatus = existingStatus;
@@ -34,11 +30,9 @@ class NotificationService {
       }
 
       if (finalStatus !== "granted") {
-        console.log("Notification permissions not granted");
         return { enabled: false };
       }
 
-      // Pobierz token (jeśli potrzebny do zewnętrznych powiadomień)
       if (Platform.OS === "android") {
         await Notifications.setNotificationChannelAsync("default", {
           name: "default",
@@ -48,17 +42,14 @@ class NotificationService {
         });
       }
 
-      // Pobierz Expo push token (opcjonalnie)
       try {
         const tokenData = await Notifications.getExpoPushTokenAsync();
         this.notificationToken = tokenData.data;
-        console.log("Expo push token:", this.notificationToken);
       } catch (error) {
-        console.log("Could not get Expo push token:", error);
+        // Token is optional
       }
 
       this.isInitialized = true;
-      console.log("Notification service initialized successfully");
 
       return {
         enabled: true,
@@ -77,7 +68,6 @@ class NotificationService {
   ): Promise<void> {
     try {
       if (!this.isInitialized) {
-        console.log("Notification service not initialized");
         return;
       }
 
@@ -88,10 +78,8 @@ class NotificationService {
           data: data || {},
           sound: "default",
         },
-        trigger: null, // Wyślij natychmiast
+        trigger: null,
       });
-
-      console.log("Local notification sent successfully");
     } catch (error) {
       console.error("Failed to send local notification:", error);
       throw error;
@@ -137,27 +125,23 @@ class NotificationService {
     return this.isInitialized;
   }
 
-  // Listener dla otrzymanych powiadomień
   addNotificationReceivedListener(
     listener: (notification: Notifications.Notification) => void
   ) {
     return Notifications.addNotificationReceivedListener(listener);
   }
 
-  // Listener dla kliknięć w powiadomienia
   addNotificationResponseReceivedListener(
     listener: (response: Notifications.NotificationResponse) => void
   ) {
     return Notifications.addNotificationResponseReceivedListener(listener);
   }
 
-  // Sprawdź uprawnienia do powiadomień
   async checkPermissions(): Promise<boolean> {
     const { status } = await Notifications.getPermissionsAsync();
     return status === "granted";
   }
 
-  // Poproś o uprawnienia
   async requestPermissions(): Promise<boolean> {
     const { status } = await Notifications.requestPermissionsAsync();
     return status === "granted";

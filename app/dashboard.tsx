@@ -1,5 +1,5 @@
 import { useLocalSearchParams } from "expo-router";
-import React, { useEffect, useRef } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Alert, SafeAreaView, StyleSheet } from "react-native";
 import { AuthWebView, AuthWebViewRef } from "../components/AuthWebView";
 import FloatingActionButton from "../components/FloatingActionButton";
@@ -23,6 +23,7 @@ export default function DashboardScreen() {
   const isBiometricLogin = params.biometricLogin === "true";
 
   const webViewRef = useRef<AuthWebViewRef>(null);
+  const [credentialsSaved, setCredentialsSaved] = useState(false);
 
   // Use hooks for state management
   const authStateHook = useAuthState({
@@ -42,36 +43,35 @@ export default function DashboardScreen() {
       formCapture.setFormCredentials(credentials);
     },
     onSessionExtracted: async (sessionData) => {
-      console.log("🔔 [Dashboard] Session extracted successfully");
-
-      // Save login credentials if available
-      if (authState.isAuthenticated) {
-        const credentialsForSaving =
-          formCapture.getCredentialsForSaving(isBiometricLogin);
-        if (credentialsForSaving) {
-          await biometricAuth.promptToStoreCredentials(credentialsForSaving);
-        }
-      }
-
       // Create token from session and login
       const tokenResponse =
         webViewMessages.createSessionTokenResponse(sessionData);
       handleLoginSuccess(tokenResponse);
       authStateHook.setIsLoggingIn(false);
+
+      // Save login credentials if available - AFTER handleLoginSuccess sets isAuthenticated = true
+      if (!credentialsSaved) {
+        const credentialsForSaving =
+          formCapture.getCredentialsForSaving(isBiometricLogin);
+
+        if (credentialsForSaving) {
+          await biometricAuth.promptToStoreCredentials(credentialsForSaving);
+          setCredentialsSaved(true); // Oznacz że dane zostały zapisane
+        }
+      }
     },
     onSessionExtractionError: (error) => {
       console.error("🔔 [Dashboard] Session extraction error:", error);
     },
   });
 
-  // Inicjalizacja OAuth dla normalnego logowania
   useEffect(() => {
     if (isLoginMode && !isBiometricLogin && !authState.isAuthenticated) {
+      setCredentialsSaved(false);
       oauth.initializeAuth();
     }
   }, [isLoginMode, isBiometricLogin, authState.isAuthenticated]);
 
-  // Inicjalizacja logowania biometrycznego
   useEffect(() => {
     if (isBiometricLogin && !authState.isAuthenticated) {
       initializeBiometricAuth();
@@ -86,9 +86,6 @@ export default function DashboardScreen() {
       if (credentials) {
         formCapture.setBiometricCredentials(credentials);
         await oauth.initializeAuth();
-        console.log(
-          "🔐 [Dashboard] Gotowe do automatycznego uzupełniania formularza"
-        );
       } else {
         Alert.alert(
           "Brak danych",
@@ -113,23 +110,19 @@ export default function DashboardScreen() {
       return;
     }
 
-    // Sprawdź callback OAuth2
     if (oauth.isCallbackUrl(navState.url)) {
-      console.log("🌐 [Dashboard] Detected OAuth callback");
-
       const success = await oauth.handleAuthCallback(navState.url);
 
       if (success) {
         authStateHook.setIsLoggingIn(false);
 
-        // Zapisz dane logowania po udanym logowaniu
         const credentialsForSaving =
           formCapture.getCredentialsForSaving(isBiometricLogin);
+
         if (credentialsForSaving) {
           await biometricAuth.promptToStoreCredentials(credentialsForSaving);
         }
 
-        // Przekieruj do dashboardu inFakt
         setTimeout(() => {
           const redirectScript = createRedirectScript(
             "https://front.sandbox-infakt.pl"
@@ -174,7 +167,6 @@ export default function DashboardScreen() {
       setTimeout(() => {
         authStateHook.handleLogout();
 
-        // Przekieruj do strony głównej inFakt
         const redirectScript = createRedirectScript(
           "https://front.sandbox-infakt.pl"
         );
@@ -186,7 +178,6 @@ export default function DashboardScreen() {
     }
   };
 
-  // Określ URL do załadowania
   const webViewUrl =
     authStateHook.isLoggingIn && oauth.authUrl
       ? oauth.authUrl
@@ -194,7 +185,6 @@ export default function DashboardScreen() {
 
   return (
     <SafeAreaView style={styles.container}>
-      {/* Navigation bar - hide in login mode */}
       {!authStateHook.isLoggingIn && authState.isAuthenticated && (
         <NavigationBar
           canGoBack={authStateHook.canGoBack}
@@ -206,7 +196,6 @@ export default function DashboardScreen() {
         />
       )}
 
-      {/* Login bar */}
       {authStateHook.isLoggingIn && (
         <LoginBar
           isBiometricLogin={isBiometricLogin}

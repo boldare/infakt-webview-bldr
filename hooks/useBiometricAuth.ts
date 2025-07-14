@@ -46,32 +46,15 @@ export const useBiometricAuth = (options: UseBiometricAuthOptions = {}) => {
       try {
         setState((prev) => ({ ...prev, isLoading: true, error: null }));
 
-        console.log(
-          "🔐 [useBiometricAuth] Loading stored biometric credentials..."
-        );
-
         const credentials = await getStoredCredentials();
 
         if (credentials) {
-          console.log(
-            "🔐 [useBiometricAuth] Biometric credentials loaded successfully:",
-            {
-              hasUsername: !!credentials.username,
-              hasPassword: !!credentials.password,
-              usernameLength: credentials.username?.length || 0,
-              passwordLength: credentials.password?.length || 0,
-            }
-          );
-
           if (onSuccess) {
             onSuccess(credentials);
           }
 
           return credentials;
         } else {
-          console.log(
-            "🔐 [useBiometricAuth] No stored biometric credentials found"
-          );
           return null;
         }
       } catch (error) {
@@ -111,8 +94,6 @@ export const useBiometricAuth = (options: UseBiometricAuthOptions = {}) => {
       try {
         setState((prev) => ({ ...prev, isLoading: true, error: null }));
 
-        console.log("🔐 [useBiometricAuth] Storing biometric credentials...");
-
         const storedCredentials: StoredCredentials = {
           username: credentials.username,
           password: credentials.password,
@@ -121,14 +102,7 @@ export const useBiometricAuth = (options: UseBiometricAuthOptions = {}) => {
         const success = await storeBiometricCredentials(storedCredentials);
 
         if (success) {
-          console.log(
-            "🔐 [useBiometricAuth] Biometric credentials stored successfully"
-          );
           if (onStorageSuccess) onStorageSuccess();
-        } else {
-          console.log(
-            "🔐 [useBiometricAuth] Failed to store biometric credentials"
-          );
         }
 
         return success;
@@ -156,25 +130,16 @@ export const useBiometricAuth = (options: UseBiometricAuthOptions = {}) => {
   const promptToStoreCredentials = useCallback(
     async (credentials: BiometricCredentials): Promise<void> => {
       if (!biometricAvailable) {
-        console.log(
-          "🔐 [useBiometricAuth] Biometrics unavailable - skipping credential storage"
-        );
         return;
       }
 
       try {
-        console.log(
-          "🔐 [useBiometricAuth] Displaying biometric storage dialog..."
-        );
-
         const storedCredentials: StoredCredentials = {
           username: credentials.username,
           password: credentials.password,
         };
 
         await askToStoreCredentials(storedCredentials);
-
-        console.log("🔐 [useBiometricAuth] Storage dialog completed");
       } catch (error) {
         console.error(
           "🔐 [useBiometricAuth] Error displaying storage dialog:",
@@ -193,13 +158,7 @@ export const useBiometricAuth = (options: UseBiometricAuthOptions = {}) => {
     try {
       setState((prev) => ({ ...prev, isLoading: true, error: null }));
 
-      console.log("🔐 [useBiometricAuth] Clearing biometric credentials...");
-
       await clearStoredBiometricCredentials();
-
-      console.log(
-        "🔐 [useBiometricAuth] Biometric credentials cleared successfully"
-      );
     } catch (error) {
       const errorMessage = "Nie udało się wyczyścić danych biometrycznych";
       console.error("🔐 [useBiometricAuth] Error clearing credentials:", error);

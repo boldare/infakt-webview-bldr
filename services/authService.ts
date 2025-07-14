@@ -1,8 +1,6 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Crypto from "expo-crypto";
-// Remove WebBrowser import as we'll use WebView instead
 
-// Konfiguracja dla OAuth2
 export interface AuthState {
   accessToken: string | null;
   refreshToken: string | null;
@@ -36,20 +34,13 @@ class AuthService {
   private clientId = "VhmkABRfb4eZvd13YoZP2J3d7iiJUC0K8eaB_jwcFkU";
   private redirectUri = "infakt://auth/callback";
 
-  // Generate authorization URL for WebView
   async getAuthorizationUrl(): Promise<{
     url: string;
     codeVerifier: string;
   }> {
     try {
-      console.log("Generating authorization URL...");
-      console.log("Redirect URI:", this.redirectUri);
-      console.log("Client ID:", this.clientId);
-
-      // Generate PKCE parameters
       const codeChallenge = await this.generateCodeChallenge();
 
-      // Build authorization URL
       const params = new URLSearchParams({
         client_id: this.clientId,
         redirect_uri: this.redirectUri,
@@ -60,7 +51,6 @@ class AuthService {
       });
 
       const authUrl = `${discovery.authorizationEndpoint}?${params.toString()}`;
-      console.log("Generated auth URL:", authUrl);
 
       return {
         url: authUrl,
@@ -72,14 +62,11 @@ class AuthService {
     }
   }
 
-  // Handle OAuth2 callback from WebView
   async handleAuthCallback(
     url: string,
     codeVerifier: string
   ): Promise<TokenResponse> {
     try {
-      console.log("Handling auth callback:", url);
-
       const parsedUrl = new URL(url);
       const code = parsedUrl.searchParams.get("code");
       const error = parsedUrl.searchParams.get("error");
@@ -92,9 +79,6 @@ class AuthService {
         throw new Error("No authorization code received");
       }
 
-      console.log("Authorization code received:", code);
-
-      // Exchange authorization code for tokens
       const tokenResponse = await this.exchangeCodeForToken(code, codeVerifier);
 
       this.authState = {
@@ -104,10 +88,8 @@ class AuthService {
         isAuthenticated: true,
       };
 
-      // Save tokens to AsyncStorage
       await this.saveTokens(tokenResponse);
 
-      console.log("Login successful via WebView");
       return tokenResponse;
     } catch (error) {
       console.error("Auth callback error:", error);
@@ -115,7 +97,6 @@ class AuthService {
     }
   }
 
-  // Legacy method for backward compatibility
   async login(): Promise<TokenResponse> {
     throw new Error(
       "Use WebView authentication instead. Call getAuthorizationUrl() first."
@@ -126,7 +107,6 @@ class AuthService {
     verifier: string;
     challenge: string;
   }> {
-    // Generate a random code verifier
     const array = new Uint8Array(32);
     for (let i = 0; i < array.length; i++) {
       array[i] = Math.floor(Math.random() * 256);
@@ -141,7 +121,6 @@ class AuthService {
       .replace(/\//g, "_")
       .replace(/=+$/, "");
 
-    // Create code challenge
     const challenge = await Crypto.digestStringAsync(
       Crypto.CryptoDigestAlgorithm.SHA256,
       base64Verifier,
@@ -250,7 +229,6 @@ class AuthService {
 
   async logout(): Promise<void> {
     try {
-      // Optionally revoke token on server
       if (this.authState.accessToken) {
         try {
           await fetch(discovery.revocationEndpoint, {
@@ -263,14 +241,10 @@ class AuthService {
             )}&client_id=${encodeURIComponent(this.clientId)}`,
           });
         } catch (error) {
-          console.log(
-            "Token revocation failed (continuing with logout):",
-            error
-          );
+          // Continue with logout even if token revocation fails
         }
       }
 
-      // Clear tokens from memory
       this.authState = {
         accessToken: null,
         refreshToken: null,
@@ -278,35 +252,28 @@ class AuthService {
         isAuthenticated: false,
       };
 
-      // Clear tokens from AsyncStorage
       await AsyncStorage.multiRemove([
         "accessToken",
         "refreshToken",
         "idToken",
       ]);
-
-      console.log("Logout successful");
     } catch (error) {
       console.error("Logout error:", error);
     }
   }
 
-  // Metoda do generowania skryptu czyszczącego WebView
   getWebViewClearScript(): string {
     return `
       (function() {
         try {
-          // Wyczyść localStorage
           if (window.localStorage) {
             window.localStorage.clear();
           }
           
-          // Wyczyść sessionStorage
           if (window.sessionStorage) {
             window.sessionStorage.clear();
           }
           
-          // Wyczyść indexedDB
           if (window.indexedDB) {
             window.indexedDB.databases().then(databases => {
               databases.forEach(db => {
@@ -317,12 +284,10 @@ class AuthService {
             }).catch(e => console.log('IndexedDB clear error:', e));
           }
           
-          // Wyczyść cookies poprzez ustawienie daty wygaśnięcia w przeszłości
           document.cookie.split(";").forEach(function(c) { 
             document.cookie = c.replace(/^ +/, "").replace(/=.*/, "=;expires=" + new Date().toUTCString() + ";path=/"); 
           });
           
-          // Wyczyść cache aplikacji (jeśli dostępne)
           if ('caches' in window) {
             caches.keys().then(names => {
               names.forEach(name => {
@@ -330,11 +295,6 @@ class AuthService {
               });
             }).catch(e => console.log('Cache clear error:', e));
           }
-          
-          console.log('WebView cleared successfully');
-          
-          // Nie przeładowuj strony - to powoduje problemy z React Native WebView
-          // window.location.reload();
         } catch (error) {
           console.error('Error clearing WebView:', error);
         }
@@ -392,21 +352,6 @@ class AuthService {
     idToken?: string;
   }): Promise<boolean> {
     try {
-      console.log("📋 [AuthService] Rozpoczynanie walidacji tokenów...");
-      console.log("📋 [AuthService] Szczegóły tokenów do walidacji:", {
-        hasAccessToken: !!tokens.accessToken,
-        hasRefreshToken: !!tokens.refreshToken,
-        hasIdToken: !!tokens.idToken,
-        accessTokenPreview: tokens.accessToken
-          ? tokens.accessToken.substring(0, 20) + "..."
-          : "brak",
-      });
-
-      console.log(
-        "📋 [AuthService] Wykonywanie zapytania API do /api/users/me..."
-      );
-
-      // Try to make a simple API call to validate the token
       const response = await fetch(
         `https://konto.sandbox-infakt.pl/api/users/me`,
         {
@@ -418,38 +363,16 @@ class AuthService {
         }
       );
 
-      console.log("📋 [AuthService] Odpowiedź API:", {
-        status: response.status,
-        statusText: response.statusText,
-        ok: response.ok,
-      });
-
       if (response.ok) {
-        console.log("📋 [AuthService] ✅ Tokeny są ważne");
         return true;
       } else if (response.status === 401 && tokens.refreshToken) {
-        console.log(
-          "📋 [AuthService] Token wygasł (401), próba odświeżenia..."
-        );
-
-        // Token expired, try to refresh
         try {
           const refreshResponse = await this.refreshTokenWithRefreshToken(
             tokens.refreshToken
           );
 
-          console.log(
-            "📋 [AuthService] Wynik odświeżania tokenów:",
-            refreshResponse ? "✅ Sukces" : "❌ Niepowodzenie"
-          );
-
           if (refreshResponse) {
-            console.log("📋 [AuthService] Zapisywanie nowych tokenów...");
-
-            // Update stored tokens with new ones
             await this.saveTokens(refreshResponse);
-
-            console.log("📋 [AuthService] ✅ Tokeny odświeżone pomyślnie");
             return true;
           }
         } catch (refreshError) {
@@ -460,7 +383,6 @@ class AuthService {
         }
       }
 
-      console.log("📋 [AuthService] ❌ Tokeny są nieważne");
       return false;
     } catch (error) {
       console.error(

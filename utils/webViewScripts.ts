@@ -17,8 +17,6 @@ export const createFormFillScript = (
   return `
     (function() {
       try {
-        console.log('🔐 [WebView] Rozpoczynanie uzupełniania formularza...');
-        
         // Poczekaj aż strona się w pełni załaduje
         const waitForElements = () => {
           return new Promise((resolve) => {
@@ -60,11 +58,6 @@ export const createFormFillScript = (
               if (usernameField && passwordField) {
                 resolve({ usernameField, passwordField });
               } else {
-                console.log('🔐 [WebView] Pola jeszcze nie gotowe, czekam...', {
-                  username: !!usernameField,
-                  password: !!passwordField,
-                  allInputs: document.querySelectorAll('input').length
-                });
                 setTimeout(checkElements, 200);
               }
             };
@@ -73,19 +66,6 @@ export const createFormFillScript = (
         };
         
         waitForElements().then(({ usernameField, passwordField }) => {
-          console.log('🔐 [WebView] Znalezione pola:', {
-            username: !!usernameField,
-            password: !!passwordField,
-            usernameType: usernameField?.type,
-            usernameName: usernameField?.name,
-            usernameId: usernameField?.id,
-            usernamePlaceholder: usernameField?.placeholder,
-            passwordType: passwordField?.type,
-            passwordName: passwordField?.name,
-            passwordId: passwordField?.id,
-            passwordPlaceholder: passwordField?.placeholder
-          });
-          
           if (usernameField && passwordField) {
             // Wyczyść pola przed uzupełnieniem
             usernameField.value = '';
@@ -100,12 +80,6 @@ export const createFormFillScript = (
             events.forEach(eventType => {
               usernameField.dispatchEvent(new Event(eventType, { bubbles: true }));
               passwordField.dispatchEvent(new Event(eventType, { bubbles: true }));
-            });
-            
-            console.log('🔐 [WebView] ✅ Formularz uzupełniony pomyślnie');
-            console.log('🔐 [WebView] Wartości pól:', {
-              username: usernameField.value ? 'wypełnione' : 'puste',
-              password: passwordField.value ? 'wypełnione' : 'puste'
             });
             
             // Automatyczne wysłanie formularza po chwili
@@ -125,33 +99,9 @@ export const createFormFillScript = (
                                  document.querySelector('button[class*="login"]');
               
               if (submitButton) {
-                console.log('🔐 [WebView] Znaleziono przycisk submit:', {
-                  type: submitButton.type,
-                  value: submitButton.value,
-                  textContent: submitButton.textContent,
-                  className: submitButton.className
-                });
-                console.log('🔐 [WebView] Automatyczne wysyłanie formularza...');
                 submitButton.click();
-              } else {
-                console.log('🔐 [WebView] ❌ Nie znaleziono przycisku submit');
-                console.log('🔐 [WebView] Dostępne przyciski:', Array.from(document.querySelectorAll('button')).map(btn => ({
-                  type: btn.type,
-                  value: btn.value,
-                  textContent: btn.textContent?.trim(),
-                  className: btn.className
-                })));
               }
             }, 1000);
-          } else {
-            console.log('🔐 [WebView] ❌ Nie znaleziono wszystkich pól formularza');
-            console.log('🔐 [WebView] Wszystkie inputy na stronie:', Array.from(document.querySelectorAll('input')).map(input => ({
-              type: input.type,
-              name: input.name,
-              id: input.id,
-              placeholder: input.placeholder,
-              className: input.className
-            })));
           }
         });
       } catch (error) {
@@ -165,8 +115,6 @@ export const createFormCaptureScript = (): string => {
   return `
     (function() {
       try {
-        console.log('🔐 [WebView] Nasłuchiwanie na formularz logowania...');
-        
         const waitForForm = () => {
           return new Promise((resolve) => {
             const checkForm = () => {
@@ -187,8 +135,6 @@ export const createFormCaptureScript = (): string => {
         };
         
         waitForForm().then((loginForm) => {
-          console.log('🔐 [WebView] Znaleziono formularz logowania');
-          
           // Funkcja do przechwytywania danych
           const captureCredentials = () => {
             const usernameField = document.querySelector('input[name="username"]') || 
@@ -203,20 +149,27 @@ export const createFormCaptureScript = (): string => {
                                  document.querySelector('input[id*="username"]') ||
                                  document.querySelector('input[id*="login"]') ||
                                  document.querySelector('#username') ||
-                                 document.querySelector('#email');
+                                 document.querySelector('#email') ||
+                                 // Dodatkowe selektory dla inFakt
+                                 document.querySelector('input[name="user[email]"]') ||
+                                 document.querySelector('input[name="user[login]"]') ||
+                                 document.querySelector('input[data-testid="email"]') ||
+                                 document.querySelector('input[data-testid="username"]');
             
             const passwordField = document.querySelector('input[name="password"]') || 
                                  document.querySelector('input[type="password"]') ||
-                                 document.querySelector('#password');
+                                 document.querySelector('input[placeholder*="hasło"]') ||
+                                 document.querySelector('input[placeholder*="Hasło"]') ||
+                                 document.querySelector('input[placeholder*="password"]') ||
+                                 document.querySelector('input[id*="password"]') ||
+                                 document.querySelector('#password') ||
+                                 // Dodatkowe selektory dla inFakt
+                                 document.querySelector('input[name="user[password]"]') ||
+                                 document.querySelector('input[data-testid="password"]');
+            
             
             if (usernameField && passwordField && usernameField.value && passwordField.value) {
-              console.log('🔐 [WebView] Wysyłanie danych logowania do React Native...', {
-                hasUsername: !!usernameField.value,
-                hasPassword: !!passwordField.value,
-                usernameLength: usernameField.value.length,
-                passwordLength: passwordField.value.length
-              });
-              
+
               window.ReactNativeWebView.postMessage(JSON.stringify({
                 type: 'FORM_CREDENTIALS_CAPTURED',
                 username: usernameField.value,
@@ -230,16 +183,14 @@ export const createFormCaptureScript = (): string => {
           
           // Dodaj event listener na submit
           loginForm.addEventListener('submit', function(e) {
-            console.log('🔐 [WebView] Przechwycono wysłanie formularza');
             captureCredentials();
           });
           
           // Nasłuchuj na wszystkie możliwe przyciski submit
           const submitButtons = document.querySelectorAll('button[type="submit"], input[type="submit"], button[value*="Zaloguj"], input[value*="Zaloguj"], .btn-primary, .login-button, .submit-button');
           
-          submitButtons.forEach(submitButton => {
+          submitButtons.forEach((submitButton, index) => {
             submitButton.addEventListener('click', function() {
-              console.log('🔐 [WebView] Kliknięto przycisk submit');
               setTimeout(() => {
                 captureCredentials();
               }, 100);
@@ -248,7 +199,7 @@ export const createFormCaptureScript = (): string => {
           
           // Dodatkowe nasłuchiwanie na Enter w polach
           const allInputs = document.querySelectorAll('input');
-          allInputs.forEach(input => {
+          allInputs.forEach((input, index) => {
             input.addEventListener('keypress', function(e) {
               if (e.key === 'Enter') {
                 setTimeout(() => {
@@ -259,7 +210,7 @@ export const createFormCaptureScript = (): string => {
           });
         });
       } catch (error) {
-        console.error('🔐 [WebView] Błąd nasłuchiwania formularza:', error);
+        console.error('🔐 [WebView] ❌ Błąd skryptu przechwytywania formularza:', error);
       }
     })();
   `;
@@ -333,7 +284,7 @@ export const createInjectedScript = (accessToken?: string): string => {
       // Zawsze dodaj listener dla wiadomości
       window.addEventListener('message', function(event) {
         if (event.data.type === 'IMAGE_CAPTURED') {
-          console.log('Image captured:', event.data.imageUri);
+          // Image captured
         }
       });
       
@@ -345,10 +296,6 @@ export const createInjectedScript = (accessToken?: string): string => {
           document.cookie.includes('session') ||
           document.querySelector('[data-user]')
         );
-        
-        if (isLoggedIn) {
-          console.log('User already logged in WebView');
-        }
         
         return isLoggedIn;
       };

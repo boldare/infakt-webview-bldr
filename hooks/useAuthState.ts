@@ -69,8 +69,6 @@ export const useAuthState = (
         style: "destructive",
         onPress: async () => {
           try {
-            console.log("🔓 [useAuthState] Starting logout process...");
-
             // Reset local state
             setCanGoBack(false);
             setCanGoForward(false);
@@ -84,8 +82,6 @@ export const useAuthState = (
             } else {
               router.replace("/login" as any);
             }
-
-            console.log("🔓 [useAuthState] Logout completed");
           } catch (error) {
             console.error("🔓 [useAuthState] Logout error:", error);
             // Despite error, redirect to login
@@ -98,8 +94,6 @@ export const useAuthState = (
 
   const handleCancelLogin = useCallback(() => {
     try {
-      console.log("🔓 [useAuthState] Canceling login process...");
-
       // Reset local state
       setCanGoBack(false);
       setCanGoForward(false);
@@ -111,11 +105,8 @@ export const useAuthState = (
       } else {
         router.replace("/login" as any);
       }
-
-      console.log("🔓 [useAuthState] Login cancellation completed");
     } catch (error) {
       console.error("🔓 [useAuthState] Login cancellation error:", error);
-      // Despite error, redirect to login
       router.replace("/login" as any);
     }
   }, [onLogoutComplete]);

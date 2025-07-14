@@ -16,19 +16,12 @@ class CameraService {
 
   async initialize(): Promise<void> {
     try {
-      // Request camera permission
       const cameraStatus = await Camera.requestCameraPermissionsAsync();
       this.cameraPermission = cameraStatus.status === "granted";
 
-      // Request media library permission
       const mediaLibraryStatus =
         await ImagePicker.requestMediaLibraryPermissionsAsync();
       this.mediaLibraryPermission = mediaLibraryStatus.status === "granted";
-
-      console.log("Camera permissions:", {
-        camera: this.cameraPermission,
-        mediaLibrary: this.mediaLibraryPermission,
-      });
     } catch (error) {
       console.error("Error initializing camera service:", error);
     }

@@ -31,27 +31,15 @@ export class AuthInitializer {
   private static initializationPromise: Promise<InitializationResult> | null =
     null;
 
-  /**
-   * Inicjalizuje wszystkie usługi i zwraca konfigurację
-   */
   static async initialize(): Promise<InitializationResult> {
-    // Jeśli już trwa inicjalizacja, zwróć to samo promise
     if (this.initializationPromise) {
-      console.log(
-        "🔧 [AuthInitializer] Inicjalizacja już trwa - oczekiwanie..."
-      );
       return this.initializationPromise;
     }
 
-    // Jeśli już zainicjalizowane, pobierz tylko tokeny
     if (this.isInitialized) {
-      console.log(
-        "🔧 [AuthInitializer] Usługi już zainicjalizowane - pobieranie tokenów..."
-      );
       try {
         const authState = await AuthService.loadTokens();
 
-        // Sprawdź czy wymagana jest autoryzacja biometryczna
         let biometricAuthRequired = false;
         if (authState.isAuthenticated) {
           try {
@@ -69,7 +57,7 @@ export class AuthInitializer {
             notification: {
               enabled: NotificationService.isServiceInitialized(),
             },
-            camera: { enabled: true }, // Assume camera is available
+            camera: { enabled: true },
           },
           authState,
           biometricAuthRequired,
@@ -80,9 +68,6 @@ export class AuthInitializer {
       }
     }
 
-    console.log("🔧 [AuthInitializer] Rozpoczynanie inicjalizacji usług...");
-
-    // Rozpocznij inicjalizację
     this.initializationPromise = this.performInitialization();
 
     try {
@@ -90,7 +75,6 @@ export class AuthInitializer {
       this.isInitialized = true;
       return result;
     } catch (error) {
-      // Reset promise w przypadku błędu
       this.initializationPromise = null;
       throw error;
     }
@@ -98,7 +82,6 @@ export class AuthInitializer {
 
   private static async performInitialization(): Promise<InitializationResult> {
     try {
-      // Inicjalizacja usług równolegle
       const [biometricConfig, notificationConfig] = await Promise.all([
         BiometricService.initialize().catch((error) => {
           console.error(
@@ -116,7 +99,6 @@ export class AuthInitializer {
         }),
       ]);
 
-      // Kamera nie zwraca config, więc inicjalizujemy osobno
       let cameraConfig = { enabled: false };
       try {
         await CameraService.initialize();
@@ -125,16 +107,8 @@ export class AuthInitializer {
         console.error("🔧 [AuthInitializer] Błąd inicjalizacji kamery:", error);
       }
 
-      console.log("🔧 [AuthInitializer] Usługi zainicjalizowane:", {
-        biometric: biometricConfig.enabled,
-        notification: notificationConfig.enabled,
-        camera: cameraConfig.enabled,
-      });
-
-      // Załaduj tokeny
       const authState = await AuthService.loadTokens();
 
-      // Sprawdź czy wymagana jest autoryzacja biometryczna
       let biometricAuthRequired = false;
       if (authState.isAuthenticated && biometricConfig.enabled) {
         try {
@@ -154,8 +128,6 @@ export class AuthInitializer {
         camera: cameraConfig,
       };
 
-      console.log("🔧 [AuthInitializer] Inicjalizacja zakończona pomyślnie");
-
       return {
         servicesConfig,
         authState,
@@ -167,25 +139,15 @@ export class AuthInitializer {
     }
   }
 
-  /**
-   * Resetuje stan inicjalizacji (używane przy restartcie aplikacji)
-   */
   static reset(): void {
-    console.log("🔧 [AuthInitializer] Resetowanie stanu inicjalizacji...");
     this.isInitialized = false;
     this.initializationPromise = null;
   }
 
-  /**
-   * Sprawdza czy inicjalizacja już się odbyła
-   */
   static isServiceInitialized(): boolean {
     return this.isInitialized;
   }
 
-  /**
-   * Wykonuje autoryzację biometryczną przy starcie aplikacji
-   */
   static async performBiometricAuth(): Promise<boolean> {
     try {
       const biometricResult =
@@ -200,9 +162,6 @@ export class AuthInitializer {
     }
   }
 
-  /**
-   * Czyści dane autoryzacji w przypadku niepowodzenia biometrii
-   */
   static async clearAuthOnBiometricFailure(): Promise<void> {
     try {
       await AuthService.logout();

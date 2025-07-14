@@ -30,8 +30,6 @@ export const useOAuth = (options: UseOAuthOptions = {}) => {
     if (!enabled) return;
 
     try {
-      console.log("🔐 [useOAuth] Initializing OAuth...");
-
       setState((prev) => ({ ...prev, error: null }));
 
       const authData = await AuthService.getAuthorizationUrl();
@@ -42,8 +40,6 @@ export const useOAuth = (options: UseOAuthOptions = {}) => {
         codeVerifier: authData.codeVerifier,
         isInitialized: true,
       }));
-
-      console.log("🔐 [useOAuth] OAuth initialized successfully");
     } catch (error) {
       console.error("🔐 [useOAuth] OAuth initialization error:", error);
 
@@ -73,14 +69,10 @@ export const useOAuth = (options: UseOAuthOptions = {}) => {
     }
 
     try {
-      console.log("🔐 [useOAuth] Processing OAuth callback...");
-
       const tokens = await AuthService.handleAuthCallback(
         url,
         state.codeVerifier
       );
-
-      console.log("🔐 [useOAuth] OAuth login successful!");
 
       if (onSuccess) {
         onSuccess(tokens);

@@ -16,6 +16,5 @@ export default function IndexScreen() {
     }
   }, [isLoading, authState.isAuthenticated]);
 
-  // Show loading screen while checking authentication
   return <SplashScreen />;
 }

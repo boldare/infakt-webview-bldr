@@ -21,13 +21,10 @@ export default function RootLayout() {
   });
 
   useEffect(() => {
-    // Reset initialization on app start
     AuthInitializer.reset();
 
-    // Setup notification listeners
     const notificationListener =
       NotificationService.addNotificationReceivedListener((notification) => {
-        // Limited log - only notification type
         console.log(
           "📱 Notification received:",
           notification.request.content.title
@@ -41,7 +38,6 @@ export default function RootLayout() {
             "📱 Notification tapped:",
             response.notification.request.content.title
           );
-          // Add notification tap handling logic here
         }
       );
 
@@ -52,7 +48,6 @@ export default function RootLayout() {
   }, []);
 
   if (!loaded) {
-    // Async font loading only occurs in development.
     return null;
   }
 

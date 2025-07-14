@@ -37,8 +37,6 @@ export const useWebViewMessages = (options: UseWebViewMessagesOptions = {}) => {
 
         switch (data.type) {
           case "FORM_CREDENTIALS_CAPTURED":
-            console.log("🔐 [useWebViewMessages] Form credentials captured");
-
             if (onFormCredentialsCaptured && data.username && data.password) {
               onFormCredentialsCaptured({
                 username: data.username,
@@ -49,10 +47,6 @@ export const useWebViewMessages = (options: UseWebViewMessagesOptions = {}) => {
 
           case "SESSION_EXTRACTED":
             if (data.isLoggedIn) {
-              console.log(
-                "🔔 [useWebViewMessages] Session extracted - user logged in"
-              );
-
               const sessionData: SessionData = {
                 accessToken: data.accessToken,
                 sessionToken: data.sessionToken,
