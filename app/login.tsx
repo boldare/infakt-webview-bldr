@@ -24,33 +24,31 @@ export default function LoginScreen() {
   const [hasStoredCredentials, setHasStoredCredentials] = useState(false);
 
   useEffect(() => {
-    // Sprawdź czy są zapisane dane logowania przy montowaniu komponentu
+    // Check for stored login credentials when component mounts
     const checkStoredCredentials = async () => {
-      console.log(
-        "🔍 [LoginScreen] Sprawdzanie czy są zapisane dane logowania..."
-      );
-      console.log("🔍 [LoginScreen] Biometria dostępna:", biometricAvailable);
+      console.log("🔍 [LoginScreen] Checking for stored login credentials...");
+      console.log("🔍 [LoginScreen] Biometrics available:", biometricAvailable);
 
       if (biometricAvailable) {
         console.log(
-          "🔍 [LoginScreen] Wywoływanie hasStoredBiometricCredentials..."
+          "🔍 [LoginScreen] Calling hasStoredBiometricCredentials..."
         );
         const hasCredentials = await hasStoredBiometricCredentials();
 
         console.log(
-          "🔍 [LoginScreen] Wynik sprawdzenia danych:",
-          hasCredentials ? "✅ Są dane" : "❌ Brak danych"
+          "🔍 [LoginScreen] Credentials check result:",
+          hasCredentials ? "✅ Data exists" : "❌ No data"
         );
 
         setHasStoredCredentials(hasCredentials);
 
         console.log(
-          "🔍 [LoginScreen] Przycisk Face ID będzie",
-          hasCredentials ? "wyświetlony" : "ukryty"
+          "🔍 [LoginScreen] Face ID button will be",
+          hasCredentials ? "shown" : "hidden"
         );
       } else {
         console.log(
-          "🔍 [LoginScreen] Biometria niedostępna - przycisk Face ID ukryty"
+          "🔍 [LoginScreen] Biometrics unavailable - Face ID button hidden"
         );
         setHasStoredCredentials(false);
       }
@@ -61,26 +59,27 @@ export default function LoginScreen() {
 
   const handleLogin = () => {
     setIsLoading(true);
-    // Przekieruj bezpośrednio do dashboardu w trybie logowania
+    // Redirect directly to dashboard in login mode
     router.replace("/dashboard?loginMode=true" as any);
   };
 
   const handleBiometricLogin = async () => {
-    console.log("🎯 [LoginScreen] Kliknięto przycisk Face ID");
+    console.log("🎯 [LoginScreen] Face ID button clicked");
 
     setIsBiometricLoading(true);
     try {
-      console.log(
-        "🎯 [LoginScreen] Rozpoczynanie procesu logowania biometrycznego..."
-      );
+      console.log("🎯 [LoginScreen] Starting biometric login process...");
 
-      // Przekieruj do dashboard z flagą biometricLogin
+      // Redirect to dashboard with biometricLogin flag
       router.replace("/dashboard?loginMode=true&biometricLogin=true" as any);
     } catch (error) {
-      console.error("🎯 [LoginScreen] ❌ Błąd w handleBiometricLogin:", error);
+      console.error(
+        "🎯 [LoginScreen] ❌ Error in handleBiometricLogin:",
+        error
+      );
 
       if (error instanceof Error) {
-        console.error("🎯 [LoginScreen] Szczegóły błędu:", {
+        console.error("🎯 [LoginScreen] Error details:", {
           name: error.name,
           message: error.message,
           stack: error.stack,
@@ -88,40 +87,36 @@ export default function LoginScreen() {
       }
 
       Alert.alert(
-        "Błąd techniczny",
-        "Wystąpił nieoczekiwany błąd podczas logowania biometrycznego. Spróbuj ponownie lub użyj standardowego logowania.",
+        "Technical Error",
+        "An unexpected error occurred during biometric login. Please try again or use standard login.",
         [{ text: "OK" }]
       );
     } finally {
-      console.log(
-        "🎯 [LoginScreen] Kończenie procesu logowania biometrycznego"
-      );
+      console.log("🎯 [LoginScreen] Finishing biometric login process");
       setIsBiometricLoading(false);
     }
   };
 
   const clearBiometricData = async () => {
     try {
-      console.log("🗑️ [LoginScreen] Czyszczenie danych biometrycznych...");
+      console.log("🗑️ [LoginScreen] Clearing biometric data...");
 
       await clearStoredBiometricCredentials();
 
-      // Odśwież sprawdzenie zapisanych danych
+      // Refresh stored credentials check
       const hasCredentials = await hasStoredBiometricCredentials();
       setHasStoredCredentials(hasCredentials);
 
-      console.log("🗑️ [LoginScreen] ✅ Dane biometryczne wyczyszczone");
+      console.log("🗑️ [LoginScreen] ✅ Biometric data cleared");
 
       Alert.alert(
-        "Dane wyczyszczone",
-        "Zapisane dane biometryczne zostały usunięte. Możesz teraz zalogować się standardowo.",
+        "Data Cleared",
+        "Stored biometric data has been removed. You can now log in using standard method.",
         [{ text: "OK" }]
       );
     } catch (error) {
-      console.error("🗑️ [LoginScreen] ❌ Błąd czyszczenia danych:", error);
-      Alert.alert("Błąd", "Nie udało się wyczyścić danych biometrycznych.", [
-        { text: "OK" },
-      ]);
+      console.error("🗑️ [LoginScreen] ❌ Error clearing data:", error);
+      Alert.alert("Error", "Failed to clear biometric data.", [{ text: "OK" }]);
     }
   };
 
@@ -154,7 +149,7 @@ export default function LoginScreen() {
             Kliknij poniżej, aby zalogować się do swojego konta inFakt
           </Text>
 
-          {/* Przycisk Face ID - wyświetla się tylko gdy są zapisane dane */}
+          {/* Face ID button - shown only when credentials are stored */}
           {biometricAvailable && hasStoredCredentials && (
             <TouchableOpacity
               style={[

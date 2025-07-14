@@ -11,6 +11,7 @@ import "react-native-reanimated";
 
 import { AuthProvider } from "@/contexts/AuthContext";
 import { useColorScheme } from "@/hooks/useColorScheme";
+import { AuthInitializer } from "@/services/authInitializer";
 import NotificationService from "@/services/notificationService";
 
 export default function RootLayout() {
@@ -20,17 +21,27 @@ export default function RootLayout() {
   });
 
   useEffect(() => {
+    // Reset initialization on app start
+    AuthInitializer.reset();
+
     // Setup notification listeners
     const notificationListener =
       NotificationService.addNotificationReceivedListener((notification) => {
-        console.log("Notification received:", notification);
+        // Limited log - only notification type
+        console.log(
+          "📱 Notification received:",
+          notification.request.content.title
+        );
       });
 
     const responseListener =
       NotificationService.addNotificationResponseReceivedListener(
         (response) => {
-          console.log("Notification response:", response);
-          // Tu można dodać logikę obsługi kliknięć w powiadomienia
+          console.log(
+            "📱 Notification tapped:",
+            response.notification.request.content.title
+          );
+          // Add notification tap handling logic here
         }
       );
 

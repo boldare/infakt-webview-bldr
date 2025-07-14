@@ -1,5 +1,5 @@
 import { Ionicons } from "@expo/vector-icons";
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import {
   Alert,
   Animated,
@@ -11,8 +11,8 @@ import {
 import { useAuth } from "../contexts/AuthContext";
 import CameraService from "../services/cameraService";
 
-interface FloatingActionButtonProps {
-  onImageCaptured?: (imageUri: string) => void;
+export interface FloatingActionButtonProps {
+  onImageCaptured: (imageUri: string) => void;
 }
 
 export default function FloatingActionButton({
@@ -29,6 +29,11 @@ export default function FloatingActionButton({
   } = useAuth();
   const [animation] = useState(new Animated.Value(0));
 
+  // Debouncing refs
+  const biometricProcessing = useRef(false);
+  const notificationProcessing = useRef(false);
+  const cameraProcessing = useRef(false);
+
   const toggleMenu = () => {
     const toValue = isOpen ? 0 : 1;
     Animated.spring(animation, {
@@ -39,7 +44,10 @@ export default function FloatingActionButton({
   };
 
   const handleCameraPress = async () => {
+    if (cameraProcessing.current) return;
+
     try {
+      cameraProcessing.current = true;
       const result = await CameraService.takePicture();
       if (result && onImageCaptured) {
         onImageCaptured(result.uri);
@@ -48,11 +56,16 @@ export default function FloatingActionButton({
     } catch (error) {
       console.error("Camera error:", error);
       setIsOpen(false);
+    } finally {
+      cameraProcessing.current = false;
     }
   };
 
   const handleBiometricPress = async () => {
+    if (biometricProcessing.current) return;
+
     try {
+      biometricProcessing.current = true;
       const isEnabled = await isBiometricEnabled();
       if (isEnabled) {
         await disableBiometric();
@@ -71,11 +84,16 @@ export default function FloatingActionButton({
     } catch (error) {
       console.error("Biometric error:", error);
       setIsOpen(false);
+    } finally {
+      biometricProcessing.current = false;
     }
   };
 
   const handleNotificationPress = async () => {
+    if (notificationProcessing.current) return;
+
     try {
+      notificationProcessing.current = true;
       await sendTestNotification();
       Alert.alert(
         "Powiadomienie wysłane",
@@ -89,6 +107,8 @@ export default function FloatingActionButton({
         { text: "OK" },
       ]);
       setIsOpen(false);
+    } finally {
+      notificationProcessing.current = false;
     }
   };
 
@@ -163,7 +183,7 @@ export default function FloatingActionButton({
       {/* Main FAB */}
       <TouchableOpacity style={styles.fab} onPress={toggleMenu}>
         <Animated.View style={{ transform: [{ rotate: rotation }] }}>
-          <Ionicons name="add" size={24} color="#fff" />
+          <Ionicons name="settings" size={24} color="#fff" />
         </Animated.View>
       </TouchableOpacity>
     </View>
@@ -173,13 +193,13 @@ export default function FloatingActionButton({
 const styles = StyleSheet.create({
   container: {
     position: "absolute",
-    bottom: 20,
-    right: 20,
+    bottom: 170,
+    right: 5,
     alignItems: "center",
   },
   fab: {
-    width: 56,
-    height: 56,
+    width: 50,
+    height: 50,
     borderRadius: 28,
     backgroundColor: "#2196F3",
     justifyContent: "center",

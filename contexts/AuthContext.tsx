@@ -1,10 +1,16 @@
-import React, { createContext, useContext, useEffect, useState } from "react";
+import React, {
+  createContext,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import { Alert } from "react-native";
-import AuthService, { AuthState } from "../services/authService";
+import { AuthInitializer } from "../services/authInitializer";
+import { AuthState } from "../services/authService";
 import BiometricService, {
   StoredCredentials,
 } from "../services/biometricService";
-import CameraService from "../services/cameraService";
 import NotificationService from "../services/notificationService";
 
 interface AuthContextType {
@@ -12,7 +18,7 @@ interface AuthContextType {
   login: () => Promise<void>;
   handleLoginSuccess: (tokenResponse: any) => void;
   logout: () => Promise<void>;
-  clearWebViewData: () => string; // Zwraca skrypt do czyszczenia WebView
+  clearWebViewData: () => string;
   isLoading: boolean;
   biometricAvailable: boolean;
   enableBiometric: () => Promise<boolean>;
@@ -21,7 +27,7 @@ interface AuthContextType {
   requireBiometricAuth: () => Promise<boolean>;
   notificationAvailable: boolean;
   sendTestNotification: () => Promise<void>;
-  // Nowe funkcje dla logowania przez biometrię
+  // Funkcje biometryczne
   hasStoredBiometricCredentials: () => Promise<boolean>;
   getStoredCredentials: () => Promise<StoredCredentials | null>;
   getBiometricTypeLabel: () => string;
@@ -55,51 +61,71 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
   const [biometricAvailable, setBiometricAvailable] = useState(false);
   const [notificationAvailable, setNotificationAvailable] = useState(false);
 
+  // Ref do śledzenia czy już wysłaliśmy powiadomienie powitalne
+  const welcomeNotificationSent = useRef(false);
+  const initializationDone = useRef(false);
+
   useEffect(() => {
-    // Initialize services and load tokens on app start
-    const initializeServices = async () => {
+    const initializeApp = async () => {
+      // Zapobiegaj wielokrotnej inicjalizacji
+      if (initializationDone.current) {
+        console.log("🔧 [AuthContext] Inicjalizacja już wykonana - pomijanie");
+        return;
+      }
+
       try {
-        // Initialize biometric service
-        const biometricConfig = await BiometricService.initialize();
-        setBiometricAvailable(biometricConfig.enabled);
+        console.log("🔧 [AuthContext] Inicjalizacja aplikacji...");
 
-        // Initialize camera service
-        await CameraService.initialize();
+        // Użyj AuthInitializer do inicjalizacji wszystkich usług
+        const initResult = await AuthInitializer.initialize();
 
-        // Initialize notification service
-        const notificationConfig = await NotificationService.initialize();
-        setNotificationAvailable(notificationConfig.enabled);
+        // Ustaw stan na podstawie rezultatu inicjalizacji
+        setBiometricAvailable(initResult.servicesConfig.biometric.enabled);
+        setNotificationAvailable(
+          initResult.servicesConfig.notification.enabled
+        );
+        setAuthState(initResult.authState);
 
-        // Load tokens
-        const tokens = await AuthService.loadTokens();
-        setAuthState(tokens);
+        // Jeśli wymagana jest autoryzacja biometryczna
+        if (initResult.biometricAuthRequired) {
+          console.log("🔧 [AuthContext] Wymagana autoryzacja biometryczna...");
 
-        // If user is authenticated and biometric is enabled, require biometric auth
-        if (tokens.isAuthenticated) {
-          const biometricEnabled = await BiometricService.isBiometricEnabled();
-          if (biometricEnabled && biometricConfig.enabled) {
-            const biometricResult =
-              await BiometricService.requireBiometricOnAppStart();
-            if (!biometricResult) {
-              // If biometric auth fails, logout the user
-              await AuthService.logout();
-              setAuthState({
-                accessToken: null,
-                refreshToken: null,
-                idToken: null,
-                isAuthenticated: false,
-              });
-            }
+          const biometricResult = await AuthInitializer.performBiometricAuth();
+
+          if (!biometricResult) {
+            console.log(
+              "🔧 [AuthContext] Autoryzacja biometryczna niepowodzenie - wylogowanie..."
+            );
+            await AuthInitializer.clearAuthOnBiometricFailure();
+            setAuthState({
+              accessToken: null,
+              refreshToken: null,
+              idToken: null,
+              isAuthenticated: false,
+            });
           }
         }
+
+        initializationDone.current = true;
+        console.log("🔧 [AuthContext] Inicjalizacja aplikacji zakończona");
       } catch (error) {
-        console.error("Failed to initialize services:", error);
+        console.error("🔧 [AuthContext] Błąd inicjalizacji aplikacji:", error);
+
+        // W przypadku błędu, ustaw domyślne wartości
+        setBiometricAvailable(false);
+        setNotificationAvailable(false);
+        setAuthState({
+          accessToken: null,
+          refreshToken: null,
+          idToken: null,
+          isAuthenticated: false,
+        });
       } finally {
         setIsLoading(false);
       }
     };
 
-    initializeServices();
+    initializeApp();
   }, []);
 
   const login = async () => {
@@ -114,6 +140,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
       hasRefreshToken: !!tokenResponse.refresh_token,
     });
 
+    // Sprawdź czy to jest nowe logowanie (porównaj z aktualnym stanem)
+    const isNewLogin =
+      !authState.isAuthenticated ||
+      authState.accessToken !== tokenResponse.access_token;
+
     const newAuthState = {
       accessToken: tokenResponse.access_token,
       refreshToken: tokenResponse.refresh_token || null,
@@ -121,40 +152,55 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
       isAuthenticated: true,
     };
 
-    console.log("🔑 [AuthContext] Ustawianie nowego stanu autoryzacji:", {
-      isAuthenticated: newAuthState.isAuthenticated,
-      hasAccessToken: !!newAuthState.accessToken,
-    });
-
     setAuthState(newAuthState);
 
-    console.log("🔑 [AuthContext] Stan autoryzacji ustawiony pomyślnie");
-
-    // Wyślij powiadomienie powitalne po udanym logowaniu
-    if (notificationAvailable) {
-      NotificationService.sendWelcomeNotification().catch((error) => {
-        console.error("Failed to send welcome notification:", error);
-      });
+    // Wyślij powiadomienie powitalne tylko przy nowym logowaniu
+    if (
+      notificationAvailable &&
+      isNewLogin &&
+      !welcomeNotificationSent.current
+    ) {
+      try {
+        welcomeNotificationSent.current = true;
+        await NotificationService.sendWelcomeNotification();
+        console.log("🔑 [AuthContext] Powiadomienie powitalne wysłane");
+      } catch (error) {
+        console.error("🔑 [AuthContext] Błąd wysyłania powiadomienia:", error);
+        welcomeNotificationSent.current = false; // Reset w przypadku błędu
+      }
     }
   };
 
   const logout = async () => {
     try {
       setIsLoading(true);
-      await AuthService.logout();
+
+      // Reset flagi powiadomienia powitalnego
+      welcomeNotificationSent.current = false;
+
+      await AuthInitializer.clearAuthOnBiometricFailure();
       setAuthState({
         accessToken: null,
         refreshToken: null,
         idToken: null,
         isAuthenticated: false,
       });
+
+      console.log("🔑 [AuthContext] Wylogowanie zakończone");
     } catch (error) {
-      console.error("Logout failed:", error);
+      console.error("🔑 [AuthContext] Logout failed:", error);
     } finally {
       setIsLoading(false);
     }
   };
 
+  const clearWebViewData = () => {
+    // Importuj AuthService tylko gdy potrzebny
+    const AuthService = require("../services/authService").default;
+    return AuthService.getWebViewClearScript();
+  };
+
+  // Funkcje biometryczne - proste wrappers
   const enableBiometric = async (): Promise<boolean> => {
     return await BiometricService.enableBiometricAuth();
   };
@@ -169,10 +215,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
 
   const requireBiometricAuth = async (): Promise<boolean> => {
     return await BiometricService.requireBiometricOnAppStart();
-  };
-
-  const clearWebViewData = () => {
-    return AuthService.getWebViewClearScript();
   };
 
   const sendTestNotification = async (): Promise<void> => {
@@ -251,30 +293,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
                     Alert.alert(
                       "Sukces",
                       "Dane logowania zostały bezpiecznie zapisane.",
-                      [
-                        {
-                          text: "OK",
-                          onPress: () =>
-                            console.log(
-                              "🔑 [AuthContext] Dialog sukcesu zamknięty"
-                            ),
-                        },
-                      ]
+                      [{ text: "OK" }]
                     );
                   } else {
                     console.log("🔑 [AuthContext] ❌ BŁĄD ZAPISYWANIA DANYCH!");
                     Alert.alert(
                       "Błąd",
                       "Nie udało się zapisać danych logowania.",
-                      [
-                        {
-                          text: "OK",
-                          onPress: () =>
-                            console.log(
-                              "🔑 [AuthContext] Dialog błędu zamknięty"
-                            ),
-                        },
-                      ]
+                      [{ text: "OK" }]
                     );
                   }
                 } catch (saveError) {
@@ -285,15 +311,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
                   Alert.alert(
                     "Błąd",
                     "Wystąpił błąd podczas zapisywania danych logowania.",
-                    [
-                      {
-                        text: "OK",
-                        onPress: () =>
-                          console.log(
-                            "🔑 [AuthContext] Dialog wyjątku zamknięty"
-                          ),
-                      },
-                    ]
+                    [{ text: "OK" }]
                   );
                 }
               },
@@ -307,14 +325,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
       }
     } catch (error) {
       console.error("🔑 [AuthContext] ❌ Błąd w askToStoreCredentials:", error);
-
-      if (error instanceof Error) {
-        console.error("🔑 [AuthContext] Szczegóły błędu:", {
-          name: error.name,
-          message: error.message,
-          stack: error.stack,
-        });
-      }
     }
   };
 
@@ -329,9 +339,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
         "🔐 [AuthContext] Rozpoczynanie pobierania zapisanych danych logowania..."
       );
 
-      console.log(
-        "🔐 [AuthContext] 🔍 Wywołanie BiometricService.getStoredCredentialsWithBiometric..."
-      );
       const storedCredentials =
         await BiometricService.getStoredCredentialsWithBiometric();
 
@@ -362,18 +369,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
         "🔐 [AuthContext] ❌ Błąd podczas pobierania danych:",
         error
       );
-
-      if (error instanceof Error) {
-        console.error(
-          "🔐 [AuthContext] Szczegóły błędu getStoredCredentials:",
-          {
-            name: error.name,
-            message: error.message,
-            stack: error.stack,
-          }
-        );
-      }
-
       return null;
     }
   };
