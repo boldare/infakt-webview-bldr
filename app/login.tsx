@@ -1,6 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -13,13 +13,116 @@ import {
 import { useAuth } from "../contexts/AuthContext";
 
 export default function LoginScreen() {
-  const { handleLoginSuccess } = useAuth();
+  const {
+    biometricAvailable,
+    hasStoredBiometricCredentials,
+    getBiometricTypeLabel,
+    clearStoredBiometricCredentials,
+  } = useAuth();
   const [isLoading, setIsLoading] = useState(false);
+  const [isBiometricLoading, setIsBiometricLoading] = useState(false);
+  const [hasStoredCredentials, setHasStoredCredentials] = useState(false);
+
+  useEffect(() => {
+    // Sprawdź czy są zapisane dane logowania przy montowaniu komponentu
+    const checkStoredCredentials = async () => {
+      console.log(
+        "🔍 [LoginScreen] Sprawdzanie czy są zapisane dane logowania..."
+      );
+      console.log("🔍 [LoginScreen] Biometria dostępna:", biometricAvailable);
+
+      if (biometricAvailable) {
+        console.log(
+          "🔍 [LoginScreen] Wywoływanie hasStoredBiometricCredentials..."
+        );
+        const hasCredentials = await hasStoredBiometricCredentials();
+
+        console.log(
+          "🔍 [LoginScreen] Wynik sprawdzenia danych:",
+          hasCredentials ? "✅ Są dane" : "❌ Brak danych"
+        );
+
+        setHasStoredCredentials(hasCredentials);
+
+        console.log(
+          "🔍 [LoginScreen] Przycisk Face ID będzie",
+          hasCredentials ? "wyświetlony" : "ukryty"
+        );
+      } else {
+        console.log(
+          "🔍 [LoginScreen] Biometria niedostępna - przycisk Face ID ukryty"
+        );
+        setHasStoredCredentials(false);
+      }
+    };
+
+    checkStoredCredentials();
+  }, [biometricAvailable, hasStoredBiometricCredentials]);
 
   const handleLogin = () => {
     setIsLoading(true);
     // Przekieruj bezpośrednio do dashboardu w trybie logowania
     router.replace("/dashboard?loginMode=true" as any);
+  };
+
+  const handleBiometricLogin = async () => {
+    console.log("🎯 [LoginScreen] Kliknięto przycisk Face ID");
+
+    setIsBiometricLoading(true);
+    try {
+      console.log(
+        "🎯 [LoginScreen] Rozpoczynanie procesu logowania biometrycznego..."
+      );
+
+      // Przekieruj do dashboard z flagą biometricLogin
+      router.replace("/dashboard?loginMode=true&biometricLogin=true" as any);
+    } catch (error) {
+      console.error("🎯 [LoginScreen] ❌ Błąd w handleBiometricLogin:", error);
+
+      if (error instanceof Error) {
+        console.error("🎯 [LoginScreen] Szczegóły błędu:", {
+          name: error.name,
+          message: error.message,
+          stack: error.stack,
+        });
+      }
+
+      Alert.alert(
+        "Błąd techniczny",
+        "Wystąpił nieoczekiwany błąd podczas logowania biometrycznego. Spróbuj ponownie lub użyj standardowego logowania.",
+        [{ text: "OK" }]
+      );
+    } finally {
+      console.log(
+        "🎯 [LoginScreen] Kończenie procesu logowania biometrycznego"
+      );
+      setIsBiometricLoading(false);
+    }
+  };
+
+  const clearBiometricData = async () => {
+    try {
+      console.log("🗑️ [LoginScreen] Czyszczenie danych biometrycznych...");
+
+      await clearStoredBiometricCredentials();
+
+      // Odśwież sprawdzenie zapisanych danych
+      const hasCredentials = await hasStoredBiometricCredentials();
+      setHasStoredCredentials(hasCredentials);
+
+      console.log("🗑️ [LoginScreen] ✅ Dane biometryczne wyczyszczone");
+
+      Alert.alert(
+        "Dane wyczyszczone",
+        "Zapisane dane biometryczne zostały usunięte. Możesz teraz zalogować się standardowo.",
+        [{ text: "OK" }]
+      );
+    } catch (error) {
+      console.error("🗑️ [LoginScreen] ❌ Błąd czyszczenia danych:", error);
+      Alert.alert("Błąd", "Nie udało się wyczyścić danych biometrycznych.", [
+        { text: "OK" },
+      ]);
+    }
   };
 
   const handleDebugInfo = () => {
@@ -50,6 +153,29 @@ export default function LoginScreen() {
           <Text style={styles.description}>
             Kliknij poniżej, aby zalogować się do swojego konta inFakt
           </Text>
+
+          {/* Przycisk Face ID - wyświetla się tylko gdy są zapisane dane */}
+          {biometricAvailable && hasStoredCredentials && (
+            <TouchableOpacity
+              style={[
+                styles.biometricButton,
+                isBiometricLoading && styles.biometricButtonDisabled,
+              ]}
+              onPress={handleBiometricLogin}
+              disabled={isBiometricLoading}
+            >
+              {isBiometricLoading ? (
+                <ActivityIndicator color="#fff" size="small" />
+              ) : (
+                <>
+                  <Ionicons name="finger-print" size={20} color="#fff" />
+                  <Text style={styles.biometricButtonText}>
+                    Użyj {getBiometricTypeLabel()}
+                  </Text>
+                </>
+              )}
+            </TouchableOpacity>
+          )}
 
           <TouchableOpacity
             style={[
@@ -166,6 +292,34 @@ const styles = StyleSheet.create({
     textAlign: "center",
     marginBottom: 30,
     lineHeight: 22,
+  },
+  biometricButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "#FF9800",
+    paddingVertical: 16,
+    paddingHorizontal: 32,
+    borderRadius: 8,
+    marginBottom: 15,
+    minWidth: 200,
+    shadowColor: "#000",
+    shadowOffset: {
+      width: 0,
+      height: 2,
+    },
+    shadowOpacity: 0.25,
+    shadowRadius: 3.84,
+    elevation: 5,
+  },
+  biometricButtonDisabled: {
+    backgroundColor: "#ccc",
+  },
+  biometricButtonText: {
+    color: "#fff",
+    fontSize: 16,
+    fontWeight: "600",
+    marginLeft: 8,
   },
   loginButton: {
     flexDirection: "row",

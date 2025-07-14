@@ -7,10 +7,9 @@ export interface BiometricConfig {
   supportedType: LocalAuthentication.AuthenticationType[];
 }
 
-export interface StoredTokens {
-  accessToken: string;
-  refreshToken?: string;
-  idToken?: string;
+export interface StoredCredentials {
+  username: string;
+  password: string;
 }
 
 class BiometricService {
@@ -19,19 +18,33 @@ class BiometricService {
 
   async initialize(): Promise<BiometricConfig> {
     try {
+      console.log(
+        "🚀 [BiometricService] Inicjalizacja serwisu biometrycznego..."
+      );
+
       // Check if biometric hardware is available
       const isHardwareAvailable = await LocalAuthentication.hasHardwareAsync();
+      console.log(
+        "🚀 [BiometricService] Sprzęt biometryczny dostępny:",
+        isHardwareAvailable
+      );
 
       if (!isHardwareAvailable) {
-        console.log("Biometric hardware not available");
+        console.log("🚀 [BiometricService] ❌ Sprzęt biometryczny niedostępny");
         return { enabled: false, supportedType: [] };
       }
 
       // Check if biometric records are enrolled
       const isEnrolled = await LocalAuthentication.isEnrolledAsync();
+      console.log(
+        "🚀 [BiometricService] Dane biometryczne zarejestrowane:",
+        isEnrolled
+      );
 
       if (!isEnrolled) {
-        console.log("No biometric records enrolled");
+        console.log(
+          "🚀 [BiometricService] ❌ Brak zarejestrowanych danych biometrycznych"
+        );
         return { enabled: false, supportedType: [] };
       }
 
@@ -39,13 +52,20 @@ class BiometricService {
       const supportedTypes =
         await LocalAuthentication.supportedAuthenticationTypesAsync();
 
+      console.log(
+        "🚀 [BiometricService] Obsługiwane typy uwierzytelniania:",
+        supportedTypes
+      );
+
       this.isAvailable = true;
       this.supportedTypes = supportedTypes;
 
-      console.log("Biometric authentication available:", supportedTypes);
+      console.log(
+        "🚀 [BiometricService] ✅ Uwierzytelnianie biometryczne dostępne"
+      );
       return { enabled: true, supportedType: supportedTypes };
     } catch (error) {
-      console.error("Error initializing biometric service:", error);
+      console.error("🚀 [BiometricService] ❌ Błąd inicjalizacji:", error);
       return { enabled: false, supportedType: [] };
     }
   }
@@ -81,8 +101,8 @@ class BiometricService {
   async disableBiometricAuth(): Promise<void> {
     try {
       await SecureStore.deleteItemAsync("biometric_enabled");
-      // Also clear stored tokens when disabling biometric auth
-      await this.clearStoredTokens();
+      // Also clear stored credentials when disabling biometric auth
+      await this.clearStoredCredentials();
     } catch (error) {
       console.error("Error disabling biometric auth:", error);
     }
@@ -146,85 +166,214 @@ class BiometricService {
     }
   }
 
-  // New methods for Face ID login functionality
-  async storeTokensWithBiometric(tokens: StoredTokens): Promise<boolean> {
+  // New methods for storing/retrieving login credentials
+  async storeCredentialsWithBiometric(
+    credentials: StoredCredentials
+  ): Promise<boolean> {
     try {
+      console.log(
+        "💾 [BiometricService] Rozpoczynanie zapisywania danych logowania..."
+      );
+
       if (!this.isAvailable) {
-        console.log("Biometric not available, cannot store tokens");
+        console.log(
+          "💾 [BiometricService] ❌ Biometria niedostępna, nie można zapisać danych"
+        );
         return false;
       }
 
-      // First authenticate to store tokens
+      console.log("💾 [BiometricService] Szczegóły danych do zapisania:", {
+        hasUsername: !!credentials.username,
+        hasPassword: !!credentials.password,
+        usernameLength: credentials.username?.length || 0,
+      });
+
+      console.log(
+        "💾 [BiometricService] Rozpoczynanie uwierzytelniania biometrycznego..."
+      );
+
+      // First authenticate to store credentials
       const authResult = await this.authenticateAsync(
         "Potwierdź tożsamość, aby zapisać dane logowania"
       );
 
+      console.log(
+        "💾 [BiometricService] Wynik uwierzytelniania:",
+        authResult.success ? "✅ Sukces" : "❌ Niepowodzenie"
+      );
+
       if (!authResult.success) {
+        console.log("💾 [BiometricService] ❌ Uwierzytelnianie nieudane");
         return false;
       }
 
-      // Store tokens in secure store
-      const tokenData = JSON.stringify(tokens);
-      await SecureStore.setItemAsync("biometric_tokens", tokenData);
+      console.log("💾 [BiometricService] Serializacja danych logowania...");
 
-      // Mark that we have stored tokens
-      await SecureStore.setItemAsync("has_biometric_tokens", "true");
+      // Store credentials in secure store
+      const credentialsData = JSON.stringify(credentials);
 
-      console.log("Tokens stored successfully with biometric protection");
+      console.log("💾 [BiometricService] Zapisywanie danych do SecureStore...");
+
+      await SecureStore.setItemAsync("biometric_credentials", credentialsData);
+
+      console.log(
+        "💾 [BiometricService] Ustawianie flagi has_biometric_credentials..."
+      );
+
+      // Mark that we have stored credentials
+      await SecureStore.setItemAsync("has_biometric_credentials", "true");
+
+      console.log(
+        "💾 [BiometricService] ✅ Dane logowania zapisane pomyślnie z ochroną biometryczną"
+      );
       return true;
     } catch (error) {
-      console.error("Error storing tokens with biometric:", error);
+      console.error(
+        "💾 [BiometricService] ❌ Błąd podczas zapisywania danych:",
+        error
+      );
+
+      if (error instanceof Error) {
+        console.error("💾 [BiometricService] Szczegóły błędu:", {
+          name: error.name,
+          message: error.message,
+          stack: error.stack,
+        });
+      }
+
       return false;
     }
   }
 
-  async getStoredTokensWithBiometric(): Promise<StoredTokens | null> {
+  async getStoredCredentialsWithBiometric(): Promise<StoredCredentials | null> {
     try {
-      const hasTokens = await SecureStore.getItemAsync("has_biometric_tokens");
-      if (hasTokens !== "true") {
+      console.log(
+        "🔑 [BiometricService] Sprawdzanie czy są zapisane dane logowania..."
+      );
+
+      const hasCredentials = await SecureStore.getItemAsync(
+        "has_biometric_credentials"
+      );
+      console.log(
+        "🔑 [BiometricService] Flaga has_biometric_credentials:",
+        hasCredentials
+      );
+
+      if (hasCredentials !== "true") {
+        console.log(
+          "🔑 [BiometricService] Brak zapisanych danych (flaga != 'true')"
+        );
         return null;
       }
 
-      // Authenticate to retrieve tokens
+      console.log(
+        "🔑 [BiometricService] Rozpoczynanie uwierzytelniania biometrycznego..."
+      );
+
+      // Authenticate to retrieve credentials
       const authResult = await this.authenticateAsync(
-        "Potwierdź tożsamość, aby zalogować się"
+        "Potwierdź tożsamość, aby pobrać dane logowania"
+      );
+
+      console.log(
+        "🔑 [BiometricService] Wynik uwierzytelniania biometrycznego:",
+        {
+          success: authResult.success,
+          error: authResult.success ? null : "Authentication failed",
+        }
       );
 
       if (!authResult.success) {
+        console.log(
+          "🔑 [BiometricService] Uwierzytelnianie biometryczne nieudane"
+        );
         return null;
       }
 
-      const tokenData = await SecureStore.getItemAsync("biometric_tokens");
-      if (!tokenData) {
+      console.log("🔑 [BiometricService] Pobieranie danych z SecureStore...");
+
+      const credentialsData = await SecureStore.getItemAsync(
+        "biometric_credentials"
+      );
+      console.log(
+        "🔑 [BiometricService] Surowe dane logowania:",
+        credentialsData ? "✅ Znalezione" : "❌ Brak"
+      );
+
+      if (!credentialsData) {
+        console.log(
+          "🔑 [BiometricService] Brak danych logowania w SecureStore"
+        );
         return null;
       }
 
-      const tokens = JSON.parse(tokenData) as StoredTokens;
-      console.log("Tokens retrieved successfully with biometric auth");
-      return tokens;
+      console.log("🔑 [BiometricService] Parsowanie danych logowania...");
+
+      const credentials = JSON.parse(credentialsData) as StoredCredentials;
+
+      console.log("🔑 [BiometricService] Sparsowane dane:", {
+        hasUsername: !!credentials.username,
+        hasPassword: !!credentials.password,
+        usernameLength: credentials.username?.length || 0,
+        passwordLength: credentials.password?.length || 0,
+      });
+
+      console.log("🔑 [BiometricService] ✅ Dane logowania pobrane pomyślnie");
+      return credentials;
     } catch (error) {
-      console.error("Error retrieving tokens with biometric:", error);
+      console.error(
+        "🔑 [BiometricService] ❌ Błąd podczas pobierania danych:",
+        error
+      );
+
+      if (error instanceof Error) {
+        console.error("🔑 [BiometricService] Szczegóły błędu:", {
+          name: error.name,
+          message: error.message,
+          stack: error.stack,
+        });
+      }
+
       return null;
     }
   }
 
-  async hasStoredTokens(): Promise<boolean> {
+  async hasStoredCredentials(): Promise<boolean> {
     try {
-      const hasTokens = await SecureStore.getItemAsync("has_biometric_tokens");
-      return hasTokens === "true";
+      console.log(
+        "🔍 [BiometricService] Sprawdzanie czy są zapisane dane logowania..."
+      );
+
+      const hasCredentials = await SecureStore.getItemAsync(
+        "has_biometric_credentials"
+      );
+
+      console.log(
+        "🔍 [BiometricService] Wartość flagi has_biometric_credentials:",
+        hasCredentials
+      );
+
+      const result = hasCredentials === "true";
+
+      console.log(
+        "🔍 [BiometricService] Wynik sprawdzenia:",
+        result ? "✅ Są dane" : "❌ Brak danych"
+      );
+
+      return result;
     } catch (error) {
-      console.error("Error checking stored tokens:", error);
+      console.error("🔍 [BiometricService] ❌ Błąd sprawdzania danych:", error);
       return false;
     }
   }
 
-  async clearStoredTokens(): Promise<void> {
+  async clearStoredCredentials(): Promise<void> {
     try {
-      await SecureStore.deleteItemAsync("biometric_tokens");
-      await SecureStore.deleteItemAsync("has_biometric_tokens");
-      console.log("Stored tokens cleared");
+      await SecureStore.deleteItemAsync("biometric_credentials");
+      await SecureStore.deleteItemAsync("has_biometric_credentials");
+      console.log("Stored credentials cleared");
     } catch (error) {
-      console.error("Error clearing stored tokens:", error);
+      console.error("Error clearing stored credentials:", error);
     }
   }
 

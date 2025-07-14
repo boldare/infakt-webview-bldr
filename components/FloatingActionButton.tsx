@@ -9,7 +9,6 @@ import {
   View,
 } from "react-native";
 import { useAuth } from "../contexts/AuthContext";
-import BiometricService from "../services/biometricService";
 import CameraService from "../services/cameraService";
 
 interface FloatingActionButtonProps {
@@ -27,9 +26,6 @@ export default function FloatingActionButton({
     isBiometricEnabled,
     notificationAvailable,
     sendTestNotification,
-    authState,
-    storeBiometricTokens,
-    hasStoredBiometricTokens,
   } = useAuth();
   const [animation] = useState(new Animated.Value(0));
 
@@ -44,91 +40,86 @@ export default function FloatingActionButton({
 
   const handleCameraPress = async () => {
     try {
-      const result = await CameraService.showImagePicker();
+      const result = await CameraService.takePicture();
       if (result && onImageCaptured) {
         onImageCaptured(result.uri);
       }
+      setIsOpen(false);
     } catch (error) {
       console.error("Camera error:", error);
-      Alert.alert("Błąd", "Nie udało się uzyskać dostępu do kamery");
+      setIsOpen(false);
     }
-    setIsOpen(false);
   };
 
   const handleBiometricPress = async () => {
     try {
       const isEnabled = await isBiometricEnabled();
-
       if (isEnabled) {
         await disableBiometric();
-        Alert.alert("Sukces", "Biometria została wyłączona");
-      } else {
-        const enabled = await enableBiometric();
-        if (enabled) {
-          Alert.alert("Sukces", "Biometria została włączona");
-        }
-      }
-    } catch (error) {
-      console.error("Biometric error:", error);
-      Alert.alert("Błąd", "Nie udało się zmienić ustawień biometrii");
-    }
-    setIsOpen(false);
-  };
-
-  const handleSaveTokensPress = async () => {
-    try {
-      if (!authState.isAuthenticated) {
-        Alert.alert("Błąd", "Musisz być zalogowany, aby zapisać tokeny");
-        setIsOpen(false);
-        return;
-      }
-
-      const hasTokens = await hasStoredBiometricTokens();
-      if (hasTokens) {
-        Alert.alert(
-          "Informacja",
-          "Dane logowania są już zapisane w biometrii",
-          [{ text: "OK" }]
-        );
-        setIsOpen(false);
-        return;
-      }
-
-      const tokens = {
-        access_token: authState.accessToken,
-        refresh_token: authState.refreshToken,
-        id_token: authState.idToken,
-      };
-
-      const success = await storeBiometricTokens(tokens);
-      if (success) {
-        Alert.alert(
-          "Sukces",
-          `Dane logowania zostały zapisane dla ${BiometricService.getBiometricTypeLabel()}. Następnym razem będziesz mógł zalogować się szybciej.`,
-          [{ text: "OK" }]
-        );
-      } else {
-        Alert.alert("Błąd", "Nie udało się zapisać danych logowania", [
+        Alert.alert("Biometria wyłączona", "Biometria została wyłączona.", [
           { text: "OK" },
         ]);
+      } else {
+        const success = await enableBiometric();
+        if (success) {
+          Alert.alert("Biometria włączona", "Biometria została włączona.", [
+            { text: "OK" },
+          ]);
+        }
       }
+      setIsOpen(false);
     } catch (error) {
-      console.error("Save tokens error:", error);
-      Alert.alert("Błąd", "Wystąpił błąd podczas zapisywania danych");
+      console.error("Biometric error:", error);
+      setIsOpen(false);
     }
-    setIsOpen(false);
   };
 
   const handleNotificationPress = async () => {
     try {
       await sendTestNotification();
-      Alert.alert("Sukces", "Powiadomienie zostało wysłane!");
+      Alert.alert(
+        "Powiadomienie wysłane",
+        "Testowe powiadomienie zostało wysłane",
+        [{ text: "OK" }]
+      );
+      setIsOpen(false);
     } catch (error) {
       console.error("Notification error:", error);
-      Alert.alert("Błąd", "Nie udało się wysłać powiadomienia");
+      Alert.alert("Błąd", "Nie udało się wysłać powiadomienia", [
+        { text: "OK" },
+      ]);
+      setIsOpen(false);
     }
-    setIsOpen(false);
   };
+
+  const menuItems = [
+    {
+      icon: "camera" as const,
+      label: "Zrób zdjęcie",
+      onPress: handleCameraPress,
+      color: "#4CAF50",
+    },
+    ...(biometricAvailable
+      ? [
+          {
+            icon: "finger-print" as const,
+            label: "Biometria",
+            onPress: handleBiometricPress,
+            color: "#FF9800",
+          },
+        ]
+      : []),
+    ...(notificationAvailable
+      ? [
+          {
+            icon: "notifications" as const,
+            label: "Test powiadomień",
+            onPress: handleNotificationPress,
+            color: "#9C27B0",
+          },
+        ]
+      : []),
+  ];
 
   const buttonScale = animation.interpolate({
     inputRange: [0, 1],
@@ -148,8 +139,9 @@ export default function FloatingActionButton({
   return (
     <View style={styles.container}>
       {/* Action Buttons */}
-      {biometricAvailable && (
+      {menuItems.map((item) => (
         <Animated.View
+          key={item.label}
           style={[
             styles.actionButton,
             {
@@ -159,74 +151,14 @@ export default function FloatingActionButton({
           ]}
         >
           <TouchableOpacity
-            style={[styles.button, styles.saveTokensButton]}
-            onPress={handleSaveTokensPress}
+            style={[styles.button, { backgroundColor: item.color }]}
+            onPress={item.onPress}
           >
-            <Ionicons name="save" size={20} color="#fff" />
+            <Ionicons name={item.icon} size={20} color="#fff" />
           </TouchableOpacity>
-          <Text style={styles.actionLabel}>
-            Zapisz do {BiometricService.getBiometricTypeLabel()}
-          </Text>
+          <Text style={styles.actionLabel}>{item.label}</Text>
         </Animated.View>
-      )}
-
-      {biometricAvailable && (
-        <Animated.View
-          style={[
-            styles.actionButton,
-            {
-              transform: [{ scale: buttonScale }],
-              opacity: buttonOpacity,
-            },
-          ]}
-        >
-          <TouchableOpacity
-            style={[styles.button, styles.biometricButton]}
-            onPress={handleBiometricPress}
-          >
-            <Ionicons name="finger-print" size={20} color="#fff" />
-          </TouchableOpacity>
-          <Text style={styles.actionLabel}>Biometria</Text>
-        </Animated.View>
-      )}
-
-      <Animated.View
-        style={[
-          styles.actionButton,
-          {
-            transform: [{ scale: buttonScale }],
-            opacity: buttonOpacity,
-          },
-        ]}
-      >
-        <TouchableOpacity
-          style={[styles.button, styles.cameraButton]}
-          onPress={handleCameraPress}
-        >
-          <Ionicons name="camera" size={20} color="#fff" />
-        </TouchableOpacity>
-        <Text style={styles.actionLabel}>Kamera</Text>
-      </Animated.View>
-
-      {notificationAvailable && (
-        <Animated.View
-          style={[
-            styles.actionButton,
-            {
-              transform: [{ scale: buttonScale }],
-              opacity: buttonOpacity,
-            },
-          ]}
-        >
-          <TouchableOpacity
-            style={[styles.button, styles.notificationButton]}
-            onPress={handleNotificationPress}
-          >
-            <Ionicons name="notifications" size={20} color="#fff" />
-          </TouchableOpacity>
-          <Text style={styles.actionLabel}>Powiadomienie</Text>
-        </Animated.View>
-      )}
+      ))}
 
       {/* Main FAB */}
       <TouchableOpacity style={styles.fab} onPress={toggleMenu}>

@@ -392,6 +392,20 @@ class AuthService {
     idToken?: string;
   }): Promise<boolean> {
     try {
+      console.log("📋 [AuthService] Rozpoczynanie walidacji tokenów...");
+      console.log("📋 [AuthService] Szczegóły tokenów do walidacji:", {
+        hasAccessToken: !!tokens.accessToken,
+        hasRefreshToken: !!tokens.refreshToken,
+        hasIdToken: !!tokens.idToken,
+        accessTokenPreview: tokens.accessToken
+          ? tokens.accessToken.substring(0, 20) + "..."
+          : "brak",
+      });
+
+      console.log(
+        "📋 [AuthService] Wykonywanie zapytania API do /api/users/me..."
+      );
+
       // Try to make a simple API call to validate the token
       const response = await fetch(
         `https://konto.sandbox-infakt.pl/api/users/me`,
@@ -404,30 +418,64 @@ class AuthService {
         }
       );
 
+      console.log("📋 [AuthService] Odpowiedź API:", {
+        status: response.status,
+        statusText: response.statusText,
+        ok: response.ok,
+      });
+
       if (response.ok) {
-        console.log("Stored tokens are valid");
+        console.log("📋 [AuthService] ✅ Tokeny są ważne");
         return true;
       } else if (response.status === 401 && tokens.refreshToken) {
+        console.log(
+          "📋 [AuthService] Token wygasł (401), próba odświeżenia..."
+        );
+
         // Token expired, try to refresh
         try {
           const refreshResponse = await this.refreshTokenWithRefreshToken(
             tokens.refreshToken
           );
+
+          console.log(
+            "📋 [AuthService] Wynik odświeżania tokenów:",
+            refreshResponse ? "✅ Sukces" : "❌ Niepowodzenie"
+          );
+
           if (refreshResponse) {
-            console.log("Tokens refreshed successfully");
+            console.log("📋 [AuthService] Zapisywanie nowych tokenów...");
+
             // Update stored tokens with new ones
             await this.saveTokens(refreshResponse);
+
+            console.log("📋 [AuthService] ✅ Tokeny odświeżone pomyślnie");
             return true;
           }
         } catch (refreshError) {
-          console.error("Token refresh failed:", refreshError);
+          console.error(
+            "📋 [AuthService] ❌ Błąd odświeżania tokenów:",
+            refreshError
+          );
         }
       }
 
-      console.log("Stored tokens are invalid");
+      console.log("📋 [AuthService] ❌ Tokeny są nieważne");
       return false;
     } catch (error) {
-      console.error("Error validating stored tokens:", error);
+      console.error(
+        "📋 [AuthService] ❌ Błąd podczas walidacji tokenów:",
+        error
+      );
+
+      if (error instanceof Error) {
+        console.error("📋 [AuthService] Szczegóły błędu:", {
+          name: error.name,
+          message: error.message,
+          stack: error.stack,
+        });
+      }
+
       return false;
     }
   }
