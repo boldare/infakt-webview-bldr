@@ -1,0 +1,8 @@
+---
+description: 
+globs: 
+alwaysApply: true
+---
+# Make sure the code has separation of concerns implemented
+
+Make sure that that this is done following the [project-files.md](mdc:cursor_docs/project-files.md) idea.
