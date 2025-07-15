@@ -1,8 +1,0 @@
----
-description:
-globs:
-alwaysApply: true
----
-# Make sure that the project comes up to the [prd.md](mdc:cursor_docs/prd.md) requirements.
-
-

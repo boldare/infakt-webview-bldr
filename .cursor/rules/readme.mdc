@@ -1,9 +1,0 @@
----
-description: It ensures that readme is always updated so the developers can easily join the project.
-globs: 
-alwaysApply: false
----
-
-# The readme file must be updated with the most important information about the project for the developers.
-
-Every time you change something from the Developer's POV you must update Readme.md.
